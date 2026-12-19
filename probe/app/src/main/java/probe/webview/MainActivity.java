@@ -27,7 +27,7 @@ public class MainActivity extends Activity {
             try {
                 XposedBridge.hookMethod(m, hook);
                 count++;
-                log("HOOKED " + owner.getName() + "." + name + m);
+                log("HOOKED " + owner.getName() + "." + name);
             } catch (Throwable t) {
                 log("HOOK_FAILED " + owner.getName() + "." + name + " " + Log.getStackTraceString(t));
             }
@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
         return count;
     }
 
-    private void installHooks() {
+    private void installInit() {
         try {
             log("DISABLE_HIDDEN_API " + XposedBridge.disableHiddenApiRestrictions());
         } catch (Throwable t) {
@@ -46,58 +46,71 @@ public class MainActivity extends Activity {
         } catch (Throwable t) {
             log("DISABLE_PROFILE_SAVER_FAILED " + Log.getStackTraceString(t));
         }
+    }
+
+    private void installHooks(String mode) {
+        installInit();
         XC_MethodHook hook = new XC_MethodHook() {
             @Override
             protected void beforeHookedMethod(MethodHookParam param) {
             }
         };
         int n = 0;
-        n += hookAll(Runtime.class, "load0", hook);
-        n += hookAll(Runtime.class, "loadLibrary0", hook);
-        n += hookAll(Class.class, "forName", hook);
-        n += hookAll(WebView.class, "loadUrl", hook);
-        log("HOOKS_TOTAL " + n);
+        if ("native".equals(mode) || "all".equals(mode)) {
+            n += hookAll(Runtime.class, "load0", hook);
+            n += hookAll(Runtime.class, "loadLibrary0", hook);
+        }
+        if ("forname".equals(mode) || "all".equals(mode)) {
+            n += hookAll(Class.class, "forName", hook);
+        }
+        if ("webview".equals(mode) || "all".equals(mode)) {
+            n += hookAll(WebView.class, "loadUrl", hook);
+        }
+        log("HOOKS_TOTAL " + n + " mode=" + mode);
     }
 
-    private void probe(final boolean hooks, final boolean debugfirst) {
+    private void probe(final String mode, final boolean debugfirst) {
         final TextView tv = new TextView(this);
-        tv.setText("probe hooks=" + hooks);
+        tv.setText("probe mode=" + mode + " debugfirst=" + debugfirst);
         setContentView(tv, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        if (hooks) {
-            installHooks();
+        if ("initonly".equals(mode)) {
+            installInit();
+        } else if (!"plain".equals(mode)) {
+            installHooks(mode);
         }
         if (debugfirst) {
             try {
                 WebView.setWebContentsDebuggingEnabled(false);
-                log("PROBE_DEBUG_FIRST_OK hooks=" + hooks);
+                log("PROBE_DEBUG_FIRST_OK mode=" + mode);
             } catch (Throwable t) {
-                log("PROBE_DEBUG_FIRST_FAIL hooks=" + hooks + " " + Log.getStackTraceString(t));
+                log("PROBE_DEBUG_FIRST_FAIL mode=" + mode + " " + Log.getStackTraceString(t));
             }
         }
         try {
             WebView wv = new WebView(this);
-            log("PROBE_CREATE_OK hooks=" + hooks + " debugfirst=" + debugfirst);
+            log("PROBE_CREATE_OK mode=" + mode + " debugfirst=" + debugfirst);
             wv.getSettings().setJavaScriptEnabled(true);
             wv.setWebViewClient(new WebViewClient() {
                 @Override
                 public void onPageFinished(WebView view, String url) {
-                    log("PROBE_PAGE_OK hooks=" + hooks + " debugfirst=" + debugfirst + " url=" + url);
+                    log("PROBE_PAGE_OK mode=" + mode + " debugfirst=" + debugfirst);
                 }
             });
             wv.loadUrl("data:text/html,<html><body><h1>probe</h1></body></html>");
-            tv.setText("probe hooks=" + hooks + " created OK");
+            tv.setText("probe mode=" + mode + " created OK");
         } catch (Throwable t) {
-            log("PROBE_CREATE_FAIL hooks=" + hooks + " debugfirst=" + debugfirst + " " + Log.getStackTraceString(t));
-            tv.setText("probe hooks=" + hooks + " debugfirst=" + debugfirst + " FAILED: " + t);
+            log("PROBE_CREATE_FAIL mode=" + mode + " " + Log.getStackTraceString(t));
+            tv.setText("probe mode=" + mode + " FAILED: " + t);
         }
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        final boolean hooks = getIntent() != null && getIntent().getBooleanExtra("hooks", false);
+        final String mode = getIntent() != null && getIntent().getStringExtra("mode") != null
+                ? getIntent().getStringExtra("mode") : "plain";
         final boolean debugfirst = getIntent() != null && getIntent().getBooleanExtra("debugfirst", false);
-        log("ACTIVITY_START hooks=" + hooks + " debugfirst=" + debugfirst);
-        runOnUiThread(() -> probe(hooks, debugfirst));
+        log("ACTIVITY_START mode=" + mode + " debugfirst=" + debugfirst);
+        runOnUiThread(() -> probe(mode, debugfirst));
     }
 }

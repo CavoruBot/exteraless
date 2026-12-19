@@ -26,13 +26,11 @@ jobs:
         run: |
           cd probe
           gradle :app:assembleDebug --no-daemon
-          ls -l app/build/outputs/apk/debug/
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          ls -l /dev/kvm
       - name: Run probe on emulator
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
@@ -45,44 +43,29 @@ jobs:
           script: |
             set -x
             adb install -r probe/app/build/outputs/apk/debug/app-debug.apk
-            echo "=== RUN WITHOUT HOOKS ==="
-            adb logcat -c
-            adb shell am start -n probe.webview/.MainActivity --ez hooks false
-            sleep 25
-            adb logcat -d -s PROBE:* AndroidRuntime:E ActivityManager:E chromium:E WebViewFactory:E > log_nohooks.txt || true
-            grep -E "PROBE|AndroidRuntime|chromium|WebViewFactory" log_nohooks.txt | tail -60 || true
-            adb shell am force-stop probe.webview
-            sleep 3
-            echo "=== RUN WITH HOOKS ==="
-            adb logcat -c
-            adb shell am start -n probe.webview/.MainActivity --ez hooks true
-            sleep 35
-            adb logcat -d -s PROBE:* AndroidRuntime:E ActivityManager:E chromium:E WebViewFactory:E > log_hooks.txt || true
-            grep -E "PROBE|AndroidRuntime|chromium|WebViewFactory" log_hooks.txt | tail -100 || true
-            adb shell am force-stop probe.webview
-            sleep 3
-            echo "=== RUN DEBUGFIRST (13.4.3 ORDER) ==="
-            adb logcat -c
-            adb shell am start -n probe.webview/.MainActivity --ez debugfirst true
-            sleep 25
-            adb logcat -d -s PROBE:* AndroidRuntime:E ActivityManager:E chromium:E WebViewFactory:E > log_debugfirst.txt || true
-            grep -E "PROBE|AndroidRuntime|chromium|WebViewFactory" log_debugfirst.txt | tail -60 || true
-            adb shell am force-stop probe.webview
-            sleep 3
-            echo "=== RUN HOOKS + DEBUGFIRST ==="
-            adb logcat -c
-            adb shell am start -n probe.webview/.MainActivity --ez hooks true --ez debugfirst true
-            sleep 35
-            adb logcat -d -s PROBE:* AndroidRuntime:E ActivityManager:E chromium:E WebViewFactory:E > log_hooks_debugfirst.txt || true
-            grep -E "PROBE|AndroidRuntime|chromium|WebViewFactory" log_hooks_debugfirst.txt | tail -100 || true
-            adb shell am force-stop probe.webview
+            run() {
+              mode="$1"; df="$2"
+              adb logcat -c
+              adb shell am force-stop probe.webview
+              adb shell am start -n probe.webview/.MainActivity --es mode "$mode" --ez debugfirst "$df"
+              sleep 30
+              adb logcat -d -v threadtime -s PROBE:* AndroidRuntime:* libc:* DEBUG:* crash_dump:* tombstoned:* chromium:* WebViewFactory:* ActivityManager:* > "log_${mode}_${df}.txt" || true
+              echo "PID $(adb shell pidof probe.webview)" >> "log_${mode}_${df}.txt"
+              adb logcat -d -b crash -v threadtime > "log_${mode}_${df}_crash.txt" || true
+              adb shell ls -l /data/tombstones > "log_${mode}_${df}_tombstones.txt" 2>&1 || true
+              adb shell am force-stop probe.webview
+            }
+            run plain false
+            run initonly false
+            run native false
+            run forname false
+            run webview false
+            run all false
+            run plain true
+            run all true
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: probe-logs
-          path: |
-            log_nohooks.txt
-            log_hooks.txt
-            log_debugfirst.txt
-            log_hooks_debugfirst.txt
+          path: log_*.txt
