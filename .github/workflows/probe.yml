@@ -63,6 +63,9 @@ jobs:
             run all false
             run plain true
             run all true
+            run preinit_all false
+            run preinit_native false
+            run preinit_forname false
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4

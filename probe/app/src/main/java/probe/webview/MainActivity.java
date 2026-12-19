@@ -73,6 +73,17 @@ public class MainActivity extends Activity {
         final TextView tv = new TextView(this);
         tv.setText("probe mode=" + mode + " debugfirst=" + debugfirst);
         setContentView(tv, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        boolean preinit = mode.startsWith("preinit_");
+        if (preinit) {
+            try {
+                WebView warm = new WebView(this);
+                warm.loadUrl("about:blank");
+                log("PROBE_PREINIT_OK mode=" + mode);
+            } catch (Throwable t) {
+                log("PROBE_PREINIT_FAIL mode=" + mode + " " + Log.getStackTraceString(t));
+            }
+            mode = mode.substring("preinit_".length());
+        }
         if ("initonly".equals(mode)) {
             installInit();
         } else if (!"plain".equals(mode)) {
