@@ -59,28 +59,36 @@ public class MainActivity extends Activity {
         log("HOOKS_TOTAL " + n);
     }
 
-    private void probe(final boolean hooks) {
+    private void probe(final boolean hooks, final boolean debugfirst) {
         final TextView tv = new TextView(this);
         tv.setText("probe hooks=" + hooks);
         setContentView(tv, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         if (hooks) {
             installHooks();
         }
+        if (debugfirst) {
+            try {
+                WebView.setWebContentsDebuggingEnabled(false);
+                log("PROBE_DEBUG_FIRST_OK hooks=" + hooks);
+            } catch (Throwable t) {
+                log("PROBE_DEBUG_FIRST_FAIL hooks=" + hooks + " " + Log.getStackTraceString(t));
+            }
+        }
         try {
             WebView wv = new WebView(this);
-            log("PROBE_CREATE_OK hooks=" + hooks);
+            log("PROBE_CREATE_OK hooks=" + hooks + " debugfirst=" + debugfirst);
             wv.getSettings().setJavaScriptEnabled(true);
             wv.setWebViewClient(new WebViewClient() {
                 @Override
                 public void onPageFinished(WebView view, String url) {
-                    log("PROBE_PAGE_OK hooks=" + hooks + " url=" + url);
+                    log("PROBE_PAGE_OK hooks=" + hooks + " debugfirst=" + debugfirst + " url=" + url);
                 }
             });
             wv.loadUrl("data:text/html,<html><body><h1>probe</h1></body></html>");
             tv.setText("probe hooks=" + hooks + " created OK");
         } catch (Throwable t) {
-            log("PROBE_CREATE_FAIL hooks=" + hooks + " " + Log.getStackTraceString(t));
-            tv.setText("probe hooks=" + hooks + " FAILED: " + t);
+            log("PROBE_CREATE_FAIL hooks=" + hooks + " debugfirst=" + debugfirst + " " + Log.getStackTraceString(t));
+            tv.setText("probe hooks=" + hooks + " debugfirst=" + debugfirst + " FAILED: " + t);
         }
     }
 
@@ -88,7 +96,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         final boolean hooks = getIntent() != null && getIntent().getBooleanExtra("hooks", false);
-        log("ACTIVITY_START hooks=" + hooks);
-        runOnUiThread(() -> probe(hooks));
+        final boolean debugfirst = getIntent() != null && getIntent().getBooleanExtra("debugfirst", false);
+        log("ACTIVITY_START hooks=" + hooks + " debugfirst=" + debugfirst);
+        runOnUiThread(() -> probe(hooks, debugfirst));
     }
 }

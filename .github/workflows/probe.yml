@@ -59,6 +59,22 @@ jobs:
           adb logcat -d -s PROBE:* AndroidRuntime:E ActivityManager:E chromium:E WebViewFactory:E > log_hooks.txt || true
           grep -E "PROBE|AndroidRuntime|chromium|WebViewFactory" log_hooks.txt | tail -100 || true
           adb shell am force-stop probe.webview
+          sleep 3
+          echo "=== RUN DEBUGFIRST (13.4.3 ORDER) ==="
+          adb logcat -c
+          adb shell am start -n probe.webview/.MainActivity --ez debugfirst true
+          sleep 25
+          adb logcat -d -s PROBE:* AndroidRuntime:E ActivityManager:E chromium:E WebViewFactory:E > log_debugfirst.txt || true
+          grep -E "PROBE|AndroidRuntime|chromium|WebViewFactory" log_debugfirst.txt | tail -60 || true
+          adb shell am force-stop probe.webview
+          sleep 3
+          echo "=== RUN HOOKS + DEBUGFIRST ==="
+          adb logcat -c
+          adb shell am start -n probe.webview/.MainActivity --ez hooks true --ez debugfirst true
+          sleep 35
+          adb logcat -d -s PROBE:* AndroidRuntime:E ActivityManager:E chromium:E WebViewFactory:E > log_hooks_debugfirst.txt || true
+          grep -E "PROBE|AndroidRuntime|chromium|WebViewFactory" log_hooks_debugfirst.txt | tail -100 || true
+          adb shell am force-stop probe.webview
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -67,3 +83,5 @@ jobs:
           path: |
             log_nohooks.txt
             log_hooks.txt
+            log_debugfirst.txt
+            log_hooks_debugfirst.txt
