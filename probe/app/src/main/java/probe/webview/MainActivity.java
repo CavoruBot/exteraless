@@ -69,18 +69,19 @@ public class MainActivity extends Activity {
         log("HOOKS_TOTAL " + n + " mode=" + mode);
     }
 
-    private void probe(final String mode, final boolean debugfirst) {
+    private void probe(final String requestedMode, final boolean debugfirst) {
         final TextView tv = new TextView(this);
-        tv.setText("probe mode=" + mode + " debugfirst=" + debugfirst);
+        tv.setText("probe mode=" + requestedMode + " debugfirst=" + debugfirst);
         setContentView(tv, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        String mode = requestedMode;
         boolean preinit = mode.startsWith("preinit_");
         if (preinit) {
             try {
                 WebView warm = new WebView(this);
                 warm.loadUrl("about:blank");
-                log("PROBE_PREINIT_OK mode=" + mode);
+                log("PROBE_PREINIT_OK mode=" + requestedMode);
             } catch (Throwable t) {
-                log("PROBE_PREINIT_FAIL mode=" + mode + " " + Log.getStackTraceString(t));
+                log("PROBE_PREINIT_FAIL mode=" + requestedMode + " " + Log.getStackTraceString(t));
             }
             mode = mode.substring("preinit_".length());
         }
